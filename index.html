@@ -203,7 +203,7 @@ const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinute
 const money=n=>'$'+Math.round(+n||0).toLocaleString('es-MX');
 const num=v=>Math.max(0,parseInt(v,10)||0);
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
-const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const MEM={};const ls={get(k,d){try{const v=localStorage.getItem(k);if(v!=null)return JSON.parse(v)}catch(e){}return k in MEM?JSON.parse(MEM[k]):d},set(k,v){MEM[k]=JSON.stringify(v);try{localStorage.setItem(k,MEM[k])}catch(e){}}};
 const IC={
  guests:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15 14.5c3 0 5 1.8 5.5 4.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>',
@@ -254,7 +254,7 @@ let syncing=false;
 async function sync(){if(syncing||!PIN)return;syncing=true;try{const r=await call('sincronizar',PIN,C.since);const pend=new Set(C.q.map(o=>o.p));let ch=false;for(const d of r.docs){if(pend.has(d.p))continue;if(d.x){if(C.docs[d.p]){delete C.docs[d.p];ch=true}}else{try{C.docs[d.p]=JSON.parse(d.d);ch=true}catch(e){}}}C.since=r.ahora-3000;saveC();setOnline(true);if(ch&&!$('#scrim').classList.contains('on'))refresh();else if(ch)pendingRender=true}catch(e){if(isPinErr(e)){syncing=false;return logout()}setOnline(false)}syncing=false}
 let pendingRender=false;
 function setOnline(v){if(S.online===v)return;S.online=v;noteBar()}
-function noteBar(){const n=$('#note');if(!n)return;let t='';if(!GAS)t='Vista de prueba con un evento de ejemplo: lo que cambies se guarda solo en este celular. La clave de prueba es 0000.';if(!S.online)t='Sin señal: tus cambios están guardados en el teléfono y se enviarán solos al volver la conexión.';n.textContent=t;n.classList.toggle('hide',!t)}
+function noteBar(){const n=$('#note');if(!n)return;let t='';if(!GAS)t='Vista de prueba con un evento de ejemplo: lo que cambies se guarda solo en este celular. Aquí no se necesita clave.';if(!S.online)t='Sin señal: tus cambios están guardados en el teléfono y se enviarán solos al volver la conexión.';n.textContent=t;n.classList.toggle('hide',!t)}
 setInterval(()=>{if(!document.hidden){flush();sync()}},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();sync()}});
 
@@ -494,7 +494,7 @@ function settings(){openSheet('Ajustes','<div class="stackb">'+
   '<div class="card" style="margin:0"><b>Instalar en tu celular</b><p class="sm" style="margin:6px 0 0"><b>iPhone:</b> en Safari toca Compartir (cuadro con flecha) → “Agregar a pantalla de inicio”.<br><b>Android:</b> en Chrome toca ⋮ → “Agregar a la pantalla principal”.</p></div>'+
   (SHEET_URL?'<a class="btn block" href="'+esc(SHEET_URL)+'" target="_blank" rel="noopener">Ver mis datos en Google Sheets</a>':'')+
   '<button type="button" class="btn block" data-a="chpin">Cambiar mi clave</button><button type="button" class="btn block" data-a="helpon">Volver a mostrar las ayudas</button><button type="button" class="btn block no" data-a="logout">Cerrar sesión en este celular</button></div>',null)}
-function logout(){PIN=null;ls.set('rc-pin',null);loginScreen(true)}
+function logout(){if(!GAS){toast('En la vista de prueba no hay sesión que cerrar');return}PIN=null;ls.set('rc-pin',null);loginScreen(true)}
 
 /* ================= acceso con clave ================= */
 function loginScreen(has,msg){$('#app').innerHTML='<div class="login"><div class="band"><div class="logo" role="img" aria-label="Rosy Corro Wedding Planner"></div></div><form class="body" id="loginf"><span class="script" style="font-size:40px;color:var(--taupe);display:block;text-align:center">'+(has?'Bienvenida':'¡Hola, Rosy!')+'</span><p style="text-align:center;margin:4px 0 18px">'+(has?'Escribe tu clave para entrar.':'Crea una clave de 4 a 8 números. La usarás para entrar desde cualquier celular.')+'</p><input class="pinin" id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="'+(has?'current-password':'new-password')+'" aria-label="Clave" required>'+(has?'':'<label class="f" for="pin2" style="text-align:center">Repítela</label><input class="pinin" id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" required>')+'<p id="lmsg" class="sm" style="color:var(--red);text-align:center;min-height:20px">'+esc(msg||'')+'</p><button class="btn pri block" type="submit">'+(has?'Entrar':'Crear clave y entrar')+'</button></form></div>';
@@ -574,7 +574,7 @@ function seedDemo(){const s=DS.get();if(s.pin)return;s.pin='0000';DS.set(s);cons
 (async()=>{const P=await getParams();
   if(P.invitacion&&P.g)return rsvpPage(P.invitacion,P.g);
   if(P.cuestionario)return briefPage(P.cuestionario);
-  if(!GAS)seedDemo();
+  if(!GAS){seedDemo();const ds=DS.get();ds.pin='0000';DS.set(ds);PIN='0000';ls.set('rc-pin','0000');APP_URL=location.href.split(/[?#]/)[0];return startApp()}
   let st;try{st=await call('estado');ls.set('rc-url',st.url||'')}catch(e){if(PIN&&Object.keys(C.docs).length){APP_URL=ls.get('rc-url','');S.online=false;startApp();return}$('#app').innerHTML='<div class="login"><div class="band"><div class="logo"></div></div><div class="body empty"><span class="script">Sin conexión</span>No pude abrir tu agenda. Revisa tu internet y vuelve a abrir el link.</div></div>';return}
   APP_URL=st.url||APP_URL;
   if(!st.tienePin){PIN=null;ls.set('rc-pin',null);return loginScreen(false)}
